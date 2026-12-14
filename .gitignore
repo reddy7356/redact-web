@@ -1,0 +1,13 @@
+node_modules/
+dist/
+public/pdfjs/
+test-results/
+playwright-report/
+.DS_Store
+.venv/
+# Never commit real documents. Test fixtures are generated at test time.
+*.pdf
+*.png
+*.jpg
+*.jpeg
+!public/favicon.png

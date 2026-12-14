@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect x=%272%27 y=%276%27 width=%2712%27 height=%274%27 fill=%27%23111%27/%3E%3C/svg%3E" />
+    <meta name="description" content="Black out sensitive information in PDFs and images. Your files never leave your device." />
+    <title>Redact: private, in-browser document redaction</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#workspace">Skip to document</a>
+    <header class="site-header">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">▮</span>
+        <h1>Redact</h1>
+      </div>
+      <p class="tagline">
+        <span class="badge">🔒 Files never leave your device</span>
+        Everything runs in this browser tab. Nothing is uploaded, stored or tracked.
+      </p>
+    </header>
+
+    <div class="notice" role="note">
+      <strong>Review before you share.</strong> Automatic suggestions can miss information (names, handwriting,
+      scanned pages, unusual formats). You are responsible for checking every page. This tool does not certify
+      that a document is de-identified under HIPAA or any other law.
+    </div>
+
+    <main>
+      <section id="start" class="start">
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept="application/pdf,.pdf,image/png,image/jpeg" />
+          <span class="dz-title">Open a PDF or image</span>
+          <span class="dz-sub">Drag a file here or click to choose. PDF, PNG or JPEG, up to 25 MB.</span>
+        </label>
+        <ol class="how">
+          <li><strong>Mark</strong> areas by dragging boxes, or use <em>Find &amp; mark</em> to suggest common identifiers.</li>
+          <li><strong>Review</strong> every page. Remove wrong boxes with ×, add missing ones.</li>
+          <li><strong>Download.</strong> Each page is flattened into an image with the boxes burned in, so no hidden text or metadata survives.</li>
+        </ol>
+      </section>
+
+      <section id="editor" class="editor" hidden>
+        <aside class="panel" aria-label="Redaction tools">
+          <div class="file-row">
+            <span id="file-label" class="file-label">Document</span>
+            <button type="button" id="close-doc" class="link-btn">Close</button>
+          </div>
+
+          <fieldset>
+            <legend>Find &amp; mark</legend>
+            <div id="category-list" class="checks"></div>
+            <label class="terms-label" for="terms">Also find these words or names (comma separated)</label>
+            <textarea id="terms" rows="2" placeholder="e.g. Jane Doe, Acme Clinic" autocomplete="off" spellcheck="false"></textarea>
+            <button type="button" id="detect-btn" class="btn">Find &amp; mark</button>
+            <p id="detect-status" class="status" role="status" aria-live="polite"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Boxes</legend>
+            <button type="button" id="draw-toggle" class="btn secondary" aria-pressed="true">✏️ Draw mode: on</button>
+            <div class="btn-row">
+              <button type="button" id="undo-btn" class="btn secondary">Undo</button>
+              <button type="button" id="remove-auto-btn" class="btn secondary">Remove suggestions</button>
+            </div>
+            <button type="button" id="clear-btn" class="btn secondary">Clear all boxes</button>
+            <label class="check"><input type="checkbox" id="preview-black" /> Show boxes as solid black</label>
+            <p id="box-count" class="status"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Export</legend>
+            <label for="quality">Output quality</label>
+            <select id="quality">
+              <option value="150">Standard (150 dpi)</option>
+              <option value="220" selected>High (220 dpi)</option>
+              <option value="300">Print (300 dpi, larger file)</option>
+            </select>
+            <button type="button" id="export-btn" class="btn primary">Review &amp; download</button>
+          </fieldset>
+        </aside>
+
+        <div id="workspace" class="workspace" tabindex="-1" aria-label="Document pages"></div>
+      </section>
+    </main>
+
+    <dialog id="review-dialog" aria-labelledby="review-title">
+      <div class="dialog-inner">
+        <h2 id="review-title">Review the redacted output</h2>
+        <p id="review-progress" class="status" role="status" aria-live="polite"></p>
+        <p class="hint">This is exactly what will be downloaded. The pages are images, so there is no selectable text underneath the black boxes.</p>
+        <div id="review-pages" class="review-pages"></div>
+        <label class="check confirm">
+          <input type="checkbox" id="confirm-reviewed" />
+          I have checked every page and all sensitive information is covered.
+        </label>
+        <div class="btn-row end">
+          <button type="button" id="review-cancel" class="btn secondary">Back to editing</button>
+          <button type="button" id="review-download" class="btn primary" disabled>Download</button>
+        </div>
+      </div>
+    </dialog>
+
+    <footer class="site-footer">
+      <a href="./privacy.html">Privacy</a>
+      <a href="./terms.html">Terms of Use</a>
+      <a href="https://github.com/reddy7356/redact-web" rel="noopener noreferrer">Source code</a>
+      <span>Provided as is, without warranty. Not legal or medical advice.</span>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

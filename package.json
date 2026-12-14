@@ -1,0 +1,26 @@
+{
+  "name": "redact-web",
+  "version": "0.1.0",
+  "description": "Redact sensitive information from PDFs and images entirely in your browser.",
+  "scripts": {
+    "assets": "node scripts/copy-pdfjs-assets.mjs",
+    "predev": "npm run assets",
+    "dev": "vite",
+    "prebuild": "npm run assets",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test --trace off"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "vite": "^8.4.2"
+  },
+  "private": true,
+  "type": "module"
+}
