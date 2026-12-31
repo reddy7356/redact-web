@@ -14,7 +14,8 @@ GPL code (for example MuPDF/PyMuPDF) is used.
 | tslib | 1.14.1 | 0BSD | pdf-lib dependency |
 
 Assets shipped with pdf.js and served from `pdfjs/` (each folder contains its
-license file, which is deployed alongside the assets):
+license file, which is deployed alongside the assets; pdf.js's own license is
+deployed as `pdfjs/LICENSE`):
 
 | Asset | License |
 |---|---|

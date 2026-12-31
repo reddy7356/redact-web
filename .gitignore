@@ -1,6 +1,7 @@
 node_modules/
 dist/
 public/pdfjs/
+.pdfjs-tmp-*/
 test-results/
 playwright-report/
 .DS_Store
