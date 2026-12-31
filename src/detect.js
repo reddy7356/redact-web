@@ -35,7 +35,8 @@ export const CATEGORIES = [
     id: "ids",
     label: "Record, account and member IDs",
     patterns: [
-      /\b(?:MRN|Medical Record(?: No\.?| Number)?|Patient ID|(?:Acct\.?|Account)(?: No\.?| Number| #)?|Member ID|Policy(?: No\.?| Number)?|Employee ID|Claim(?: No\.?| Number)?)\s*[:#]?\s*[A-Z0-9][A-Z0-9-]{3,}\b/gi,
+      // The ID must contain a digit, so "Account  Account No. 123" matches the number, not the repeated word
+      /\b(?:MRN|Medical Record(?: No\.?| Number)?|Patient ID|(?:Acct\.?|Account)(?: No\.?| Number| #)?|Member ID|Policy(?: No\.?| Number)?|Employee ID|Claim(?: No\.?| Number)?)\s*[:#]?\s*(?=[A-Z-]*\d)[A-Z0-9][A-Z0-9-]{3,}\b/gi,
       // Long digit runs such as bank, card or account numbers (9+ digits, may contain spaces/dashes)
       /(?<![\d-])\d(?:[ -]?\d){8,}(?![\d-])/g,
     ],

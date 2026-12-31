@@ -31,6 +31,21 @@ test("finds labelled IDs and long numbers", () => {
   assert.deepEqual(hits("card 4111 1111 1111 1111", { categories: ["ids"] }), ["4111 1111 1111 1111"]);
 });
 
+test("a repeated label does not hide the ID that follows it", () => {
+  for (const [text, id] of [
+    ["Account Account No. 77420018", "Account No. 77420018"],
+    ["Account   Account #77420018", "Account #77420018"],
+    ["Policy Policy Number AB12345", "Policy Number AB12345"],
+    ["Claim Claim No. 5567-01", "Claim No. 5567-01"],
+  ]) {
+    assert.deepEqual(hits(text, { categories: ["ids"] }), [id], text);
+  }
+});
+
+test("a label followed by an ordinary word is not an ID", () => {
+  assert.deepEqual(hits("Claim denied. Account holder signed. Policy renewal.", { categories: ["ids"] }), []);
+});
+
 test("finds addresses", () => {
   assert.deepEqual(hits("Lives at 742 Evergreen Terrace, Springfield, IL 62704", { categories: ["address"] }), [
     "742 Evergreen Terrace",
