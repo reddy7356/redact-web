@@ -2,6 +2,7 @@ node_modules/
 dist/
 public/pdfjs/
 public/tesseract/
+public/licenses/THIRD_PARTY_NOTICES.txt
 .assets-tmp-*/
 test-results/
 playwright-report/

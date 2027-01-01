@@ -2,7 +2,8 @@
 // self-hosted and makes no third-party requests:
 // - pdf.js fonts, cmaps, wasm decoders and ICC profiles into public/pdfjs
 // - the Tesseract text recognition engine and its English data into public/tesseract
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+// - THIRD_PARTY_NOTICES.md into public/licenses, so visitors can read it
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,4 +90,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     projectRoot,
     dest: publicDir("tesseract", "lang"),
   });
+
+  // Served as .txt so browsers show it instead of downloading it.
+  copyFileSync(join(projectRoot, "THIRD_PARTY_NOTICES.md"), publicDir("licenses", "THIRD_PARTY_NOTICES.txt"));
 }

@@ -208,3 +208,14 @@ test("a search can be stopped, and closing the document ends it", async ({ page 
   await expect(page.locator("#detect-status")).toHaveText("");
   expectStayedLocal(page, seen);
 });
+
+test("visitors can open the full third-party license texts", async ({ page }) => {
+  const notices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8");
+  for (const path of ["/", "/terms.html"]) {
+    await page.goto(path);
+    const href = await page.getByRole("link", { name: "open-source licenses" }).getAttribute("href");
+    const response = await page.request.get(new URL(href, page.url()).href);
+    expect(response.headers()["content-type"]).toContain("text/plain");
+    expect(await response.text()).toBe(notices);
+  }
+});
