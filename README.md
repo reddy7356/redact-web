@@ -9,7 +9,8 @@ Your files are never uploaded anywhere.
    browser memory on your device only.
 2. **Mark** areas by dragging boxes, or use **Find & mark** to suggest common
    identifiers: Social Security numbers, phone numbers, emails, dates, record or
-   account IDs, street addresses, and any words or names you type.
+   account IDs, street addresses, PO boxes, a city with its state, and any words
+   or names you type.
 3. **Review & download.** Every page is rendered to an image, the boxes are
    painted solid black, and a brand-new PDF is built from those images. The
    output has no text layer, no hidden objects, no form data, no comments or
@@ -29,6 +30,8 @@ that the output's text is no longer selectable or searchable.
 
 - Find & mark uses text patterns. It **will miss** names, free-text details,
   handwriting, and anything in scanned (image-only) pages. Draw those by hand.
+- Some marks will be wrong. "John Smith, MD" reads like a city and state, for
+  example. Remove any box you do not want.
 - Text that runs across separate text fragments in the PDF may not be matched.
 - This tool does not certify HIPAA de-identification or compliance with any law.
 
