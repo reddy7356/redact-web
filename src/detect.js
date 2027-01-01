@@ -1,6 +1,6 @@
 // Pattern-based detection of common identifiers in extracted PDF text.
 // These are SUGGESTIONS only. They will miss things (names, addresses,
-// scanned text, unusual formats) and the user must review every page.
+// misread scans, unusual formats) and the user must review every page.
 
 const MONTHS =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
@@ -155,6 +155,84 @@ export function findMatches(text, { categories, terms = [] }) {
     }
   }
   return mergeSpans(spans);
+}
+
+// Letters that text recognition commonly returns in place of a digit.
+const DIGIT_LOOKALIKES = { O: "0", o: "0", D: "0", Q: "0", l: "1", I: "1", i: "1", "|": "1", "!": "1", Z: "2", S: "5", s: "5", B: "8" };
+const LOOKALIKE = /[OoDQlIi|!ZSsB]/g;
+
+/**
+ * Like findMatches, for text read from a scan. Also searches a copy in which
+ * number-like words have misread letters turned back into digits
+ * ("l23-4S-6789"). The copy has the same length, so positions stay valid.
+ */
+export function findMatchesInScan(text, options) {
+  const repaired = text
+    .replace(/[\u2010-\u2015\u2212~]/g, "-")
+    .replace(/\S+/g, (word) => {
+      const digits = word.match(/\d/g)?.length ?? 0;
+      const letters = word.match(/\p{L}/gu)?.length ?? 0;
+      const lookalikes = word.match(LOOKALIKE)?.length ?? 0;
+      const otherLetters = letters - (word.match(/[OoDQlIiZSsB]/g)?.length ?? 0);
+      if (digits < 2 || digits <= lookalikes || otherLetters > 0) return word;
+      return word.replace(LOOKALIKE, (c) => DIGIT_LOOKALIKES[c]);
+    });
+  const spans = findMatches(text, options);
+  if (repaired !== text) spans.push(...findMatches(repaired, options));
+  for (const term of options.terms ?? []) spans.push(...findMisreadTerm(text, term));
+  return mergeSpans(spans);
+}
+
+/**
+ * Find a word or name in scanned text even when spaces were lost or added, or
+ * a few letters were misread ("JOHNSMlTHSON", "Smithsson"). Shorter words allow
+ * fewer wrong letters, because more ordinary words look like them.
+ */
+function findMisreadTerm(text, rawTerm) {
+  const term = rawTerm.toLowerCase().replace(/\s+/g, "");
+  if (term.length < 5) return [];
+  const allowed = term.length >= 10 ? 2 : term.length >= 6 ? 1 : 0;
+  const termSpaces = rawTerm.trim().split(/\s+/).length - 1;
+  const at = []; // positions in text of its non-space characters
+  for (let i = 0; i < text.length; i++) if (!/\s/.test(text[i])) at.push(i);
+
+  const spans = [];
+  const accept = (hit) => {
+    const start = at[hit.from];
+    const end = at[hit.to] + 1;
+    // A word split in two must line up with whole words, or "there sat" would contain "Theresa".
+    const spaces = text.slice(start, end).split(/\s+/).length - 1;
+    const wholeWords = !/\w/.test(text[start - 1] ?? " ") && !/\w/.test(text[end] ?? " ");
+    if (spaces <= termSpaces || wholeWords) spans.push({ start, end, category: "term" });
+  };
+
+  // Edit distance of the term against text ending at each character, and where that text starts.
+  let cost = Array.from({ length: term.length + 1 }, (_, i) => i);
+  let from = new Array(term.length + 1).fill(0);
+  let best = null; // best ending in the current run of close-enough endings
+  for (let j = 0; j < at.length; j++) {
+    const char = text[at[j]].toLowerCase();
+    const nextCost = [0];
+    const nextFrom = [j + 1];
+    for (let i = 1; i <= term.length; i++) {
+      const swap = cost[i - 1] + (term[i - 1] === char ? 0 : 1);
+      const extra = cost[i] + 1;
+      const missing = nextCost[i - 1] + 1;
+      nextCost[i] = Math.min(swap, extra, missing);
+      nextFrom[i] = nextCost[i] === swap ? from[i - 1] : nextCost[i] === extra ? from[i] : nextFrom[i - 1];
+    }
+    cost = nextCost;
+    from = nextFrom;
+    const distance = cost[term.length];
+    if (distance <= allowed) {
+      if (!best || distance < best.distance) best = { distance, from: from[term.length], to: j };
+    } else if (best) {
+      accept(best);
+      best = null;
+    }
+  }
+  if (best) accept(best);
+  return spans;
 }
 
 export function mergeSpans(spans) {

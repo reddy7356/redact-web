@@ -10,7 +10,8 @@ Your files are never uploaded anywhere.
 2. **Mark** areas by dragging boxes, or use **Find & mark** to suggest common
    identifiers: Social Security numbers, phone numbers, emails, dates, record or
    account IDs, street addresses, PO boxes, a city with its state, and any words
-   or names you type.
+   or names you type. Scanned pages and photos are read with text recognition
+   (English only) that also runs in your browser. This takes a few seconds per page.
 3. **Review & download.** Every page is rendered to an image, the boxes are
    painted solid black, and a brand-new PDF is built from those images. The
    output has no text layer, no hidden objects, no form data, no comments or
@@ -28,8 +29,13 @@ that the output's text is no longer selectable or searchable.
 
 ## Limitations (please read)
 
-- Find & mark uses text patterns. It **will miss** names, free-text details,
-  handwriting, and anything in scanned (image-only) pages. Draw those by hand.
+- Find & mark uses text patterns. It **will miss** names you did not type,
+  free-text details and handwriting. Draw those by hand.
+- Scanned text can be misread or skipped, most often near signatures, stamps and
+  folds, on faint copies, and in languages other than English. The app names the
+  pages it read as scans and the ones it could not read well.
+- On scans, words you type also match when a letter or two was misread, so a
+  similar word may be marked.
 - Some marks will be wrong. "John Smith, MD" reads like a city and state, for
   example. Remove any box you do not want.
 - Text that runs across separate text fragments in the PDF may not be matched.
@@ -38,10 +44,12 @@ that the output's text is no longer selectable or searchable.
 ## Privacy and security design
 
 - Static site with no backend, no cookies, no analytics, no third-party scripts
-  or fonts. All pdf.js assets are self-hosted.
+  or fonts. The pdf.js and Tesseract assets are self-hosted.
 - The production build ships a strict Content Security Policy
   (`default-src 'none'`, same-origin only) so the page cannot contact other
   servers.
+- Text recognition runs in a worker that inherits that policy. Its engine and
+  language data (about 7 MB) load from this site the first time a scan is searched.
 - No `localStorage`, `IndexedDB` or other persistence of documents or boxes.
 - The original file name is never reused for the download (names often contain
   patient names).
