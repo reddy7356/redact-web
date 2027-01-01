@@ -1,7 +1,8 @@
 node_modules/
 dist/
 public/pdfjs/
-.pdfjs-tmp-*/
+public/tesseract/
+.assets-tmp-*/
 test-results/
 playwright-report/
 .DS_Store

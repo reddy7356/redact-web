@@ -4,7 +4,7 @@ import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, real
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyAssets } from "../../scripts/copy-pdfjs-assets.mjs";
+import { copyAssets } from "../../scripts/copy-assets.mjs";
 
 const DIRS = ["cmaps", "standard_fonts", "wasm", "iccs"];
 

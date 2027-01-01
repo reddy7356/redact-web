@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeFixturePdf, SECRETS } from "./fixture.js";
+import { KEEP, makeFixturePdf, makeScannedPdf, makeScanPng, SCAN_LINES, SECRETS } from "./fixture.js";
 
 test("redacts a PDF so no hidden text or metadata survives, without any network uploads", async ({ page }) => {
   const dir = mkdtempSync(join(tmpdir(), "redact-e2e-"));
@@ -78,4 +78,133 @@ test("rejects files over 25 MB", async ({ page }) => {
     buffer: Buffer.alloc(26 * 1024 * 1024),
   });
   await expect(page.locator("#start-error")).toContainText("limit is 25 MB");
+});
+
+// Collects every request (including from workers), error and CSP violation.
+function watch(page) {
+  const seen = { requests: [], errors: [] };
+  page.context().on("request", (r) => seen.requests.push(r));
+  page.on("console", (m) => m.type() === "error" && seen.errors.push(m.text()));
+  page.on("pageerror", (e) => seen.errors.push(String(e)));
+  return seen;
+}
+
+function expectStayedLocal(page, seen) {
+  const origin = new URL(page.url()).origin;
+  for (const r of seen.requests) {
+    expect(r.url().startsWith(origin) || /^(blob|data):/.test(r.url()), r.url()).toBe(true);
+    expect(r.method()).toBe("GET");
+  }
+  expect(seen.errors).toEqual([]);
+}
+
+// Where line `i` of a makeScanPng page sits, as a fraction of an upright page.
+const lineAt = (i) => (220 + i * 80 - 12) / 2200;
+
+async function boxesOn(page, n) {
+  return page.locator(".page").nth(n).locator(".box.auto").evaluateAll((els) =>
+    els.map((el) => {
+      const [x, y, w, h] = ["left", "top", "width", "height"].map((k) => parseFloat(el.style[k]) / 100);
+      return { x, y, w, h };
+    })
+  );
+}
+
+test("finds and covers details on scanned pages, without any third-party requests", async ({ page }) => {
+  test.slow();
+  const seen = watch(page);
+  await page.goto("/");
+  const upright = await makeScanPng(page, SCAN_LINES);
+  const sideways = await makeScanPng(page, SCAN_LINES, { turn: 90 });
+  const flipped = await makeScanPng(page, SCAN_LINES, { turn: 180 });
+  const pdf = await makeScannedPdf([
+    { png: upright },
+    { png: sideways },
+    { png: upright, header: "FAX page 3" },
+    { png: flipped },
+  ]);
+  await page.setInputFiles("#file-input", { name: "scan.pdf", mimeType: "application/pdf", buffer: pdf });
+  await expect(page.locator(".page")).toHaveCount(4);
+
+  await page.fill("#terms", SECRETS.name);
+  await page.click("#detect-btn");
+  await expect(page.locator("#export-btn")).toBeDisabled();
+  await expect(page.locator("#detect-status")).toContainText("Read pages 1, 2, 3, 4 as a scan", { timeout: 120_000 });
+
+  for (const n of [0, 2]) {
+    const boxes = await boxesOn(page, n);
+    for (let i = 0; i < 5; i++) {
+      expect(boxes.some((b) => b.y < lineAt(i) && b.y + b.h > lineAt(i)), `page ${n + 1} line ${i}`).toBe(true);
+    }
+    expect(boxes.some((b) => b.y < lineAt(5) && b.y + b.h > lineAt(5)), KEEP).toBe(false);
+  }
+  // The sideways page: lines run down the page, the first one at the right.
+  const side = await boxesOn(page, 1);
+  for (let i = 0; i < 5; i++) {
+    const at = 1 - lineAt(i);
+    expect(side.some((b) => b.x < at && b.x + b.w > at && b.h > b.w), `sideways line ${i}`).toBe(true);
+  }
+  const upsideDown = await boxesOn(page, 3);
+  for (let i = 0; i < 5; i++) {
+    const at = 1 - lineAt(i);
+    expect(upsideDown.some((b) => b.y < at && b.y + b.h > at), `upside-down line ${i}`).toBe(true);
+  }
+
+  // Searching again adds nothing and does not read the pages again.
+  const count = await page.locator(".box.auto").count();
+  await page.click("#detect-btn");
+  await expect(page.locator("#detect-status")).toContainText("Marked 0 new items", { timeout: 5_000 });
+  await expect(page.locator(".box.auto")).toHaveCount(count);
+
+  expectStayedLocal(page, seen);
+  expect(seen.requests.some((r) => r.url().includes("/tesseract/lang/"))).toBe(true);
+  // Nothing was left behind in browser storage.
+  expect(await page.evaluate(async () => (await indexedDB.databases()).length + localStorage.length)).toBe(0);
+});
+
+test("finds details in a photo, and says so when a page cannot be read", async ({ page }) => {
+  test.slow();
+  const seen = watch(page);
+  await page.goto("/");
+  const photo = await makeScanPng(page, SCAN_LINES);
+  await page.setInputFiles("#file-input", { name: "photo.png", mimeType: "image/png", buffer: photo });
+  await page.click("#detect-btn");
+  await expect(page.locator("#detect-status")).toContainText("Read page 1 as a scan", { timeout: 60_000 });
+  const boxes = await boxesOn(page, 0);
+  expect(boxes.some((b) => b.y < lineAt(1) && b.y + b.h > lineAt(1))).toBe(true);
+
+  await page.click("#close-doc");
+  const blank = await makeScanPng(page, []);
+  await page.setInputFiles("#file-input", { name: "blank.png", mimeType: "image/png", buffer: blank });
+  await page.click("#detect-btn");
+  await expect(page.locator("#detect-status")).toContainText("Could not read much on page 1", { timeout: 60_000 });
+  expectStayedLocal(page, seen);
+});
+
+test("a search can be stopped, and closing the document ends it", async ({ page }) => {
+  test.slow();
+  const seen = watch(page);
+  await page.goto("/");
+  const png = await makeScanPng(page, SCAN_LINES);
+  const pdf = await makeScannedPdf([{ png }, { png }, { png }, { png }]);
+  const open = () => page.setInputFiles("#file-input", { name: "scan.pdf", mimeType: "application/pdf", buffer: pdf });
+  await open();
+  await page.click("#detect-btn");
+  await expect(page.locator("#detect-status")).toContainText("Reading scanned page 2 of 4", { timeout: 60_000 });
+  await page.click("#detect-btn");
+  await expect(page.locator("#detect-status")).toContainText("Stopped early", { timeout: 5_000 });
+  await expect(page.locator("#detect-status")).toContainText("2, 3, 4 was not searched");
+  await expect(page.locator("#export-btn")).toBeEnabled();
+  expect(await page.locator(".box.auto").count()).toBeGreaterThan(0);
+
+  await page.click("#detect-btn");
+  await expect(page.locator("#detect-status")).toContainText("Reading scanned page 2 of 4");
+  await page.click("#close-doc");
+  await expect(page.locator("#editor")).toBeHidden();
+  await expect(page.locator(".page")).toHaveCount(0);
+  await open();
+  await expect(page.locator("#detect-btn")).toHaveText("Find & mark");
+  await expect(page.locator(".box")).toHaveCount(0);
+  await expect(page.locator("#detect-status")).toHaveText("");
+  expectStayedLocal(page, seen);
 });

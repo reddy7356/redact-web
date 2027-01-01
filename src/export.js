@@ -3,12 +3,8 @@ import { AnnotationMode } from "pdfjs-dist";
 
 const BLEED = 0.75; // extra points of black around every box
 
-/**
- * Render one page to a canvas with the boxes painted solid black, and return a PNG blob.
- * Because the output is a flat image, no text, vectors, form data, comments,
- * attachments, hidden layers or metadata from the original survive.
- */
-export async function renderRedactedPage(doc, i, scale) {
+/** Render one page, as it looks, to a new canvas. */
+export async function renderPage(doc, i, scale) {
   const p = doc.pages[i];
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(p.width * scale));
@@ -25,6 +21,18 @@ export async function renderRedactedPage(doc, i, scale) {
   } else {
     ctx.drawImage(doc.bitmap, 0, 0, canvas.width, canvas.height);
   }
+  return canvas;
+}
+
+/**
+ * Render one page to a canvas with the boxes painted solid black, and return a PNG blob.
+ * Because the output is a flat image, no text, vectors, form data, comments,
+ * attachments, hidden layers or metadata from the original survive.
+ */
+export async function renderRedactedPage(doc, i, scale) {
+  const p = doc.pages[i];
+  const canvas = await renderPage(doc, i, scale);
+  const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#000";
   for (const b of p.boxes) {
     const x = Math.floor((b.x - BLEED) * scale);
